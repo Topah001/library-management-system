@@ -1,7 +1,9 @@
+import contextlib
+import io
 import unittest
 from pathlib import Path
 
-from library_manager import Library, LibraryError
+from library_manager import Library, LibraryError, main
 
 
 class LibraryTests(unittest.TestCase):
@@ -24,9 +26,9 @@ class LibraryTests(unittest.TestCase):
 
     def test_prevents_invalid_loans_and_duplicate_active_checkout(self):
         with self.assertRaisesRegex(LibraryError, "Unknown book"):
-            self.library.checkout("missing", self.borrower, "2026-11-01")
+            self.library.checkout("missing", self.borrower, "2026-11-01", "2026-10-01")
         with self.assertRaisesRegex(LibraryError, "Unknown borrower"):
-            self.library.checkout("ISBN-1", 999, "2026-11-01")
+            self.library.checkout("ISBN-1", 999, "2026-11-01", "2026-10-01")
         with self.assertRaisesRegex(LibraryError, "earlier"):
             self.library.checkout("ISBN-1", self.borrower, "2026-09-30", "2026-10-01")
         self.library.checkout("ISBN-1", self.borrower, "2026-11-01", "2026-10-01")
@@ -47,10 +49,16 @@ class LibraryTests(unittest.TestCase):
     def test_duplicate_books_and_repeated_return_rejected(self):
         with self.assertRaises(LibraryError):
             self.library.add_book("ISBN-1", "Duplicate", "Author")
-        loan_id = self.library.checkout("ISBN-1", self.borrower, "2026-11-01")
+        loan_id = self.library.checkout("ISBN-1", self.borrower, "2026-11-01", "2026-10-01")
         self.library.return_book(loan_id, "2026-10-12")
         with self.assertRaisesRegex(LibraryError, "already been returned"):
             self.library.return_book(loan_id, "2026-10-13")
+
+    def test_unusable_database_path_is_reported(self):
+        missing = Path(__file__).with_name("missing-folder") / "data.db"
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(main(["--db", str(missing), "list-loans"]), 2)
+        self.assertIn("Error:", errors.getvalue())
 
 
 if __name__ == "__main__":

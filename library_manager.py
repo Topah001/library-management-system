@@ -171,8 +171,8 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    library = Library(args.db)
     try:
+        library = Library(args.db)
         if args.command == "add-book":
             library.add_book(args.isbn, args.title, args.author)
             print(f"Added book: {args.title}")
